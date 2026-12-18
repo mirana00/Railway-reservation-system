@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Dashboard | Railway Reservation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-slate-900 text-white px-8 py-5 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold">🚆 Railway Reservation</h1>
+            <p class="text-xs text-slate-400">Staff Dashboard</p>
+        </div>
+
+        <div class="flex items-center gap-5">
+            <span id="staffName" class="text-sm"></span>
+            <button onclick="logout()"
+                class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg text-sm">
+                Logout
+            </button>
+        </div>
+    </nav>
+
+    <main class="p-8">
+
+        <div class="mb-8">
+            <h2 class="text-3xl font-bold text-slate-800">Staff Dashboard</h2>
+            <p class="text-slate-500 mt-2">Manage passenger reservations and tickets.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+
+            <a href="trains.html"
+                class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
+                <div class="text-3xl mb-3">🚆</div>
+                <h3 class="font-bold text-lg text-slate-800">View Trains</h3>
+                <p class="text-sm text-slate-500 mt-2">Check train schedules and routes.</p>
+            </a>
+
+            <a href="history.html"
+                class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
+                <div class="text-3xl mb-3">🎫</div>
+                <h3 class="font-bold text-lg text-slate-800">Bookings</h3>
+                <p class="text-sm text-slate-500 mt-2">View and manage reservations.</p>
+            </a>
+
+            <a href="tickets.html"
+                class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
+                <div class="text-3xl mb-3">🎟️</div>
+                <h3 class="font-bold text-lg text-slate-800">Tickets</h3>
+                <p class="text-sm text-slate-500 mt-2">Access ticket information.</p>
+            </a>
+
+        </div>
+
+    </main>
+
+    <script>
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
+
+        if (!token || !user || !['Admin', 'Staff'].includes(user.role)) {
+            window.location.href = 'login.html';
+        }
+
+        document.getElementById('staffName').textContent =
+            user ? `Welcome, ${user.name}` : '';
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        }
+    </script>
+
+</body>
+</html>

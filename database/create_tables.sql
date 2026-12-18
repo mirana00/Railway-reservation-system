@@ -207,5 +207,17 @@ CREATE TABLE TicketStatusHistory (
 ) ENGINE=InnoDB;
 
 
+-- 15. STAFF USER
+CREATE TABLE StaffUser (
+    staff_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('Admin', 'Staff') NOT NULL,
+    account_status ENUM('Active', 'Inactive') DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+
 -- VERIFY TABLES
 SHOW TABLES;

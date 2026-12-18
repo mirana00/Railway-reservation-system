@@ -1,3 +1,8 @@
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+require('dotenv').config();
+
+
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -11,6 +16,553 @@ app.use(cors());
 app.use(express.json());
 
 app.use(express.static(path.join(__dirname, '../frontend')));
+
+
+
+// ================= AUTHENTICATION =================
+
+// Login API
+app.post('/api/auth/login', async (req, res) => {
+    try {
+        const { username, password } = req.body;
+
+        if (!username || !password) {
+            return res.status(400).json({
+                error: 'Username and password are required.'
+            });
+        }
+
+        const [users] = await db.execute(
+            `SELECT staff_id, full_name, username,
+                    password_hash, role, account_status
+             FROM StaffUser
+             WHERE username = ?`,
+            [username]
+        );
+
+        if (users.length === 0) {
+            return res.status(401).json({
+                error: 'Invalid username or password.'
+            });
+        }
+
+        const user = users[0];
+
+        if (user.account_status !== 'Active') {
+            return res.status(403).json({
+                error: 'Your account is inactive.'
+            });
+        }
+
+        const validPassword = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
+
+        if (!validPassword) {
+            return res.status(401).json({
+                error: 'Invalid username or password.'
+            });
+        }
+
+        const token = jwt.sign(
+            {
+                staffId: user.staff_id,
+                username: user.username,
+                role: user.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '8h' }
+        );
+
+        res.json({
+            message: 'Login successful!',
+            token,
+            user: {
+                staffId: user.staff_id,
+                name: user.full_name,
+                username: user.username,
+                role: user.role
+            }
+        });
+
+    } catch (error) {
+        console.error('Login error:', error);
+        res.status(500).json({
+            error: 'Login failed.'
+        });
+    }
+});
+
+
+// Verify JWT token
+function authenticateToken(req, res, next) {
+    const authHeader = req.headers.authorization;
+
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) {
+        return res.status(401).json({
+            error: 'Access denied. Please log in.'
+        });
+    }
+
+    jwt.verify(token, process.env.JWT_SECRET, (error, user) => {
+        if (error) {
+            return res.status(403).json({
+                error: 'Invalid or expired token.'
+            });
+        }
+
+        req.user = user;
+        next();
+    });
+}
+
+
+// Check user role
+function authorizeRole(...roles) {
+    return (req, res, next) => {
+        if (!roles.includes(req.user.role)) {
+            return res.status(403).json({
+                error: 'You do not have permission to access this resource.'
+            });
+        }
+
+        next();
+    };
+}
+
+
+// Protected test routes
+app.get(
+    '/api/admin/dashboard',
+    authenticateToken,
+    authorizeRole('Admin'),
+    (req, res) => {
+        res.json({
+            message: 'Welcome to the Admin dashboard!'
+        });
+    }
+);
+
+app.get(
+    '/api/staff/dashboard',
+    authenticateToken,
+    authorizeRole('Admin', 'Staff'),
+    (req, res) => {
+        res.json({
+            message: 'Welcome to the Staff dashboard!'
+        });
+    }
+);
+
+
+
+// ================= STAFF MANAGEMENT =================
+
+// Get all staff accounts (Admin only)
+app.get(
+    '/api/admin/staff',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [staff] = await db.execute(
+                `SELECT staff_id, full_name, username, role,
+                        account_status, created_at
+                 FROM StaffUser
+                 ORDER BY staff_id DESC`
+            );
+
+            res.json(staff);
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not fetch staff.' });
+        }
+    }
+);
+
+
+// Create a staff account (Admin only)
+app.post(
+    '/api/admin/staff',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fullName, username, password, role } = req.body;
+
+            if (!fullName || !username || !password || !role) {
+                return res.status(400).json({
+                    error: 'All fields are required.'
+                });
+            }
+
+            if (!['Admin', 'Staff'].includes(role)) {
+                return res.status(400).json({ error: 'Invalid role.' });
+            }
+
+            if (password.length < 6) {
+                return res.status(400).json({
+                    error: 'Password must be at least 6 characters.'
+                });
+            }
+
+            const [existing] = await db.execute(
+                'SELECT staff_id FROM StaffUser WHERE username = ?',
+                [username]
+            );
+
+            if (existing.length > 0) {
+                return res.status(409).json({
+                    error: 'Username already exists.'
+                });
+            }
+
+            const passwordHash = await bcrypt.hash(password, 10);
+
+            await db.execute(
+                `INSERT INTO StaffUser
+                 (full_name, username, password_hash, role)
+                 VALUES (?, ?, ?, ?)`,
+                [fullName, username, passwordHash, role]
+            );
+
+            res.status(201).json({
+                message: 'Account created successfully!'
+            });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not create account.' });
+        }
+    }
+);
+
+
+// Activate or deactivate an account (Admin only)
+app.patch(
+    '/api/admin/staff/:id/status',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { status } = req.body;
+            const staffId = req.params.id;
+
+            if (!['Active', 'Inactive'].includes(status)) {
+                return res.status(400).json({
+                    error: 'Invalid account status.'
+                });
+            }
+
+            if (Number(staffId) === req.user.staffId) {
+                return res.status(400).json({
+                    error: 'You cannot deactivate your own account.'
+                });
+            }
+
+            const [result] = await db.execute(
+                'UPDATE StaffUser SET account_status = ? WHERE staff_id = ?',
+                [status, staffId]
+            );
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    error: 'Staff account not found.'
+                });
+            }
+
+            res.json({ message: `Account ${status.toLowerCase()} successfully.` });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not update account.' });
+        }
+    }
+);
+
+// ================= TRAIN MANAGEMENT =================
+
+// GET all trains
+app.get('/api/admin/trains',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [trains] = await db.execute(
+                'SELECT * FROM Train ORDER BY train_id DESC'
+            );
+            res.json(trains);
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not fetch trains.' });
+        }
+    }
+);
+
+
+// CREATE train
+app.post('/api/admin/trains',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { train_name, train_number, train_type, operational_status } = req.body;
+
+            if (!train_name?.trim() || !train_number?.trim()) {
+                return res.status(400).json({
+                    error: 'Train name and train number are required.'
+                });
+            }
+
+            const [existing] = await db.execute(
+                'SELECT train_id FROM Train WHERE train_number = ?',
+                [train_number.trim()]
+            );
+
+            if (existing.length) {
+                return res.status(409).json({
+                    error: 'Train number already exists.'
+                });
+            }
+
+            await db.execute(
+                `INSERT INTO Train
+                (train_name, train_number, train_type, operational_status)
+                VALUES (?, ?, ?, ?)`,
+                [
+                    train_name.trim(),
+                    train_number.trim(),
+                    train_type?.trim() || null,
+                    operational_status || 'Active'
+                ]
+            );
+
+            res.status(201).json({ message: 'Train added successfully!' });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not add train.' });
+        }
+    }
+);
+
+
+// UPDATE train
+app.put('/api/admin/trains/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { train_name, train_number, train_type, operational_status } = req.body;
+            const id = req.params.id;
+
+            if (!train_name?.trim() || !train_number?.trim()) {
+                return res.status(400).json({
+                    error: 'Train name and number are required.'
+                });
+            }
+
+            if (!['Active', 'Inactive'].includes(operational_status)) {
+                return res.status(400).json({
+                    error: 'Invalid operational status.'
+                });
+            }
+
+            const [existing] = await db.execute(
+                'SELECT train_id FROM Train WHERE train_number = ? AND train_id != ?',
+                [train_number.trim(), id]
+            );
+
+            if (existing.length) {
+                return res.status(409).json({
+                    error: 'Another train already uses this number.'
+                });
+            }
+
+            const [result] = await db.execute(
+                `UPDATE Train
+                 SET train_name = ?, train_number = ?,
+                     train_type = ?, operational_status = ?
+                 WHERE train_id = ?`,
+                [
+                    train_name.trim(),
+                    train_number.trim(),
+                    train_type?.trim() || null,
+                    operational_status,
+                    id
+                ]
+            );
+
+            if (!result.affectedRows) {
+                return res.status(404).json({ error: 'Train not found.' });
+            }
+
+            res.json({ message: 'Train updated successfully!' });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not update train.' });
+        }
+    }
+);
+
+
+// DELETE train
+app.delete('/api/admin/trains/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [result] = await db.execute(
+                'DELETE FROM Train WHERE train_id = ?',
+                [req.params.id]
+            );
+
+            if (!result.affectedRows) {
+                return res.status(404).json({ error: 'Train not found.' });
+            }
+
+            res.json({ message: 'Train deleted successfully!' });
+
+        } catch (error) {
+            console.error(error);
+
+            if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+                return res.status(409).json({
+                    error: 'Cannot delete this train because it is linked to existing schedules or records. Set it to Inactive instead.'
+                });
+            }
+
+            res.status(500).json({ error: 'Could not delete train.' });
+        }
+    }
+);
+
+
+// ================= STATION MANAGEMENT =================
+
+// GET all stations
+app.get('/api/admin/stations',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [stations] = await db.execute(
+                'SELECT * FROM Station ORDER BY station_id DESC'
+            );
+
+            res.json(stations);
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not fetch stations.' });
+        }
+    }
+);
+
+
+// CREATE station
+app.post('/api/admin/stations',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { station_name, city } = req.body;
+
+            if (!station_name?.trim() || !city?.trim()) {
+                return res.status(400).json({
+                    error: 'Station name and city are required.'
+                });
+            }
+
+            await db.execute(
+                'INSERT INTO Station (station_name, city) VALUES (?, ?)',
+                [station_name.trim(), city.trim()]
+            );
+
+            res.status(201).json({
+                message: 'Station added successfully!'
+            });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not add station.' });
+        }
+    }
+);
+
+
+// UPDATE station
+app.put('/api/admin/stations/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { station_name, city } = req.body;
+
+            if (!station_name?.trim() || !city?.trim()) {
+                return res.status(400).json({
+                    error: 'Station name and city are required.'
+                });
+            }
+
+            const [result] = await db.execute(
+                `UPDATE Station
+                 SET station_name = ?, city = ?
+                 WHERE station_id = ?`,
+                [station_name.trim(), city.trim(), req.params.id]
+            );
+
+            if (!result.affectedRows) {
+                return res.status(404).json({
+                    error: 'Station not found.'
+                });
+            }
+
+            res.json({ message: 'Station updated successfully!' });
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ error: 'Could not update station.' });
+        }
+    }
+);
+
+
+// DELETE station
+app.delete('/api/admin/stations/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [result] = await db.execute(
+                'DELETE FROM Station WHERE station_id = ?',
+                [req.params.id]
+            );
+
+            if (!result.affectedRows) {
+                return res.status(404).json({
+                    error: 'Station not found.'
+                });
+            }
+
+            res.json({ message: 'Station deleted successfully!' });
+
+        } catch (error) {
+            console.error(error);
+
+            if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+                return res.status(409).json({
+                    error: 'Cannot delete this station because it is used in existing routes or bookings.'
+                });
+            }
+
+            res.status(500).json({ error: 'Could not delete station.' });
+        }
+    }
+);
 
 // Get all stations
 app.get('/api/stations', async (req, res) => {
