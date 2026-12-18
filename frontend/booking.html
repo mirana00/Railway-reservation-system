@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Your Journey</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="bg-stone-100">
+
+    <header>
+        <nav class="navbar">
+            <div class="logo">RAIL<span>WAY</span></div>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="booking-container">
+        <h1>Complete Your Booking</h1>
+        <p class="booking-subtitle">Review your selected journey.</p>
+
+        <section class="booking-summary">
+            <h2 id="trainName">Loading train...</h2>
+
+            <p id="trainNumber"></p>
+
+            <div class="booking-route">
+                <div>
+                    <h3 id="departure"></h3>
+                    <p id="from"></p>
+                </div>
+
+                <div class="booking-arrow">→</div>
+
+                <div>
+                    <h3 id="arrival"></h3>
+                    <p id="to"></p>
+                </div>
+            </div>
+
+            <p id="journeyDate" class="journey-date"></p>
+            <p id="distance"></p>
+        </section>
+
+        <section class="class-selection">
+    <h2>Choose Your Travel Class</h2>
+
+    <p>Select the class you'd like to travel in.</p>
+
+    <div id="classOptions">
+        <p>Loading available classes...</p>
+    </div>
+</section>
+
+    <section class="seat-selection">
+    <h2>Choose Your Seat</h2>
+    <p>Select an available seat from your chosen class.</p>
+
+    <div class="seat-legend">
+        <span>🟩 Available</span>
+        <span>🟥 Booked</span>
+        <span>🟨 Selected</span>
+    </div>
+
+    <div id="seatOptions">
+        <p>Please select a travel class first.</p>
+    </div>
+</section>
+
+
+<section class="passenger-selection">
+    <h2>Passenger Details</h2>
+    <p>Select the passenger who will travel.</p>
+
+    <div class="passenger-form">
+        <label for="passengerSelect">Passenger</label>
+
+        <select id="passengerSelect">
+            <option value="">Loading passengers...</option>
+        </select>
+
+        <button type="button" id="confirmPassenger" disabled>
+            Confirm Passenger
+        </button>
+
+        <p id="passengerMessage">
+            Please select a passenger.
+        </p>
+    </div>
+</section>
+
+
+<section class="fare-section">
+    <h2>Fare Summary</h2>
+
+    <div id="fareDetails">
+        <p>Select a travel class to calculate your fare.</p>
+    </div>
+</section>
+
+
+<section class="booking-confirmation">
+    <h2>Complete Your Booking</h2>
+    <p>Review your selections and confirm your ticket.</p>
+
+    <div id="bookingReview">
+        <p>Select a seat, passenger and travel class first.</p>
+    </div>
+
+    <button type="button" id="confirmBooking" disabled>
+        Confirm Booking
+    </button>
+
+    <div id="bookingMessage"></div>
+</section>
+
+
+        <p class="booking-notice">
+            Your selected journey is ready. Seat selection is coming next!
+        </p>
+
+        <a href="index.html" class="back-link">← Back to train search</a>
+    </main>
+
+    <script src="js/booking.js"></script>
+</body>
+</html>
