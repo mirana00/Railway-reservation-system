@@ -283,6 +283,89 @@ app.patch(
     }
 );
 
+// Get all tickets (Admin and Staff)
+app.get(
+    '/api/staff/tickets',
+    authenticateToken,
+    authorizeRole('Admin', 'Staff'),
+    async (req, res) => {
+        try {
+            const [tickets] = await db.query(`
+                SELECT
+                    tk.ticket_id,
+                    b.booking_reference,
+                    b.booking_date,
+                    b.booking_status,
+
+                    p.full_name AS passenger_name,
+
+                    t.train_name,
+                    t.train_number,
+
+                    tr.journey_date,
+                    tr.scheduled_departure,
+                    tr.scheduled_arrival,
+
+                    sf.station_name AS boarding_station,
+                    st.station_name AS destination_station,
+
+                    s.seat_number,
+                    c.coach_number,
+                    tc.class_name,
+
+                    tk.fare_amount,
+                    tk.ticket_status,
+
+                    pay.payment_status,
+                    pay.payment_method
+
+                FROM Ticket tk
+
+                JOIN Booking b
+                    ON tk.booking_id = b.booking_id
+
+                JOIN Passenger p
+                    ON tk.passenger_id = p.passenger_id
+
+                JOIN TrainRun tr
+                    ON b.run_id = tr.run_id
+
+                JOIN Train t
+                    ON tr.train_id = t.train_id
+
+                JOIN Seat s
+                    ON tk.seat_id = s.seat_id
+
+                JOIN Coach c
+                    ON s.coach_id = c.coach_id
+
+                JOIN TrainClass tc
+                    ON c.class_id = tc.class_id
+
+                JOIN Station sf
+                    ON tk.boarding_station_id = sf.station_id
+
+                JOIN Station st
+                    ON tk.destination_station_id = st.station_id
+
+                LEFT JOIN Payment pay
+                    ON b.booking_id = pay.booking_id
+
+                ORDER BY b.booking_date DESC, tk.ticket_id DESC
+            `);
+
+            res.json(tickets);
+
+        } catch (error) {
+            console.error('Staff tickets error:', error);
+
+            res.status(500).json({
+                error: 'Failed to load tickets.'
+            });
+        }
+    }
+);
+
 // ================= TRAIN MANAGEMENT =================
 
 // GET all trains
@@ -564,6 +647,332 @@ app.delete('/api/admin/stations/:id',
     }
 );
 
+/* =========================
+   PASSENGER MANAGEMENT
+========================= */
+
+// Get all passengers
+app.get('/api/admin/passengers',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [rows] = await db.query(`
+                SELECT passenger_id, full_name, email, phone, created_at
+                FROM Passenger
+                ORDER BY passenger_id DESC
+            `);
+
+            res.json(rows);
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ message: 'Failed to load passengers.' });
+        }
+    }
+);
+
+// Add passenger
+app.post('/api/admin/passengers',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fullName, email, phone, password } = req.body;
+
+            if (!fullName || !email || !phone || !password) {
+                return res.status(400).json({
+                    message: 'All fields are required.'
+                });
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return res.status(400).json({
+                    message: 'Enter a valid email address.'
+                });
+            }
+
+            if (password.length < 6) {
+                return res.status(400).json({
+                    message: 'Password must be at least 6 characters.'
+                });
+            }
+
+            const passwordHash = await bcrypt.hash(password, 10);
+
+            await db.query(`
+                INSERT INTO Passenger
+                (full_name, email, phone, password_hash)
+                VALUES (?, ?, ?, ?)
+            `, [fullName.trim(), email.trim(), phone.trim(), passwordHash]);
+
+            res.status(201).json({
+                message: 'Passenger added successfully.'
+            });
+
+        } catch (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({
+                    message: 'Email or phone number already exists.'
+                });
+            }
+
+            console.error(error);
+            res.status(500).json({ message: 'Failed to add passenger.' });
+        }
+    }
+);
+
+// Update passenger
+app.put('/api/admin/passengers/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fullName, email, phone, password } = req.body;
+            const passengerId = req.params.id;
+
+            if (!fullName || !email || !phone) {
+                return res.status(400).json({
+                    message: 'Name, email and phone are required.'
+                });
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return res.status(400).json({
+                    message: 'Enter a valid email address.'
+                });
+            }
+
+            if (password && password.length < 6) {
+                return res.status(400).json({
+                    message: 'Password must be at least 6 characters.'
+                });
+            }
+
+            const [existing] = await db.query(
+                'SELECT passenger_id FROM Passenger WHERE passenger_id = ?',
+                [passengerId]
+            );
+
+            if (existing.length === 0) {
+                return res.status(404).json({
+                    message: 'Passenger not found.'
+                });
+            }
+
+            if (password) {
+                const passwordHash = await bcrypt.hash(password, 10);
+
+                await db.query(`
+                    UPDATE Passenger
+                    SET full_name = ?, email = ?, phone = ?, password_hash = ?
+                    WHERE passenger_id = ?
+                `, [
+                    fullName.trim(),
+                    email.trim(),
+                    phone.trim(),
+                    passwordHash,
+                    passengerId
+                ]);
+            } else {
+                await db.query(`
+                    UPDATE Passenger
+                    SET full_name = ?, email = ?, phone = ?
+                    WHERE passenger_id = ?
+                `, [
+                    fullName.trim(),
+                    email.trim(),
+                    phone.trim(),
+                    passengerId
+                ]);
+            }
+
+            res.json({ message: 'Passenger updated successfully.' });
+
+        } catch (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({
+                    message: 'Email or phone number already exists.'
+                });
+            }
+
+            console.error(error);
+            res.status(500).json({ message: 'Failed to update passenger.' });
+        }
+    }
+);
+
+// Delete passenger (only if no related records prevent deletion)
+app.delete('/api/admin/passengers/:id',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [result] = await db.query(
+                'DELETE FROM Passenger WHERE passenger_id = ?',
+                [req.params.id]
+            );
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: 'Passenger not found.'
+                });
+            }
+
+            res.json({ message: 'Passenger deleted successfully.' });
+
+        } catch (error) {
+            if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+                return res.status(409).json({
+                    message: 'This passenger has existing bookings or tickets and cannot be deleted.'
+                });
+            }
+
+            console.error(error);
+            res.status(500).json({ message: 'Failed to delete passenger.' });
+        }
+    }
+);
+
+/* =========================
+   ADMIN DASHBOARD STATISTICS
+========================= */
+
+app.get('/api/admin/dashboard-stats',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const [passengers] = await db.query(`
+                SELECT COUNT(*) AS total
+                FROM Passenger
+            `);
+
+            const [trains] = await db.query(`
+                SELECT COUNT(*) AS total
+                FROM Train
+            `);
+
+            const [bookings] = await db.query(`
+                SELECT COUNT(*) AS total
+                FROM Booking
+            `);
+
+            const [revenue] = await db.query(`
+                SELECT COALESCE(SUM(amount), 0) AS total
+                FROM Payment
+                WHERE LOWER(payment_status) IN
+                ('paid', 'completed', 'success', 'successful')
+            `);
+
+            const [monthlyBookings] = await db.query(`
+                SELECT
+                    DATE_FORMAT(booking_date, '%b %Y') AS month,
+                    DATE_FORMAT(booking_date, '%Y-%m') AS month_key,
+                    COUNT(*) AS total
+                FROM Booking
+                WHERE booking_date >=
+                    DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
+                GROUP BY month_key, month
+                ORDER BY month_key
+            `);
+
+            const [monthlyRevenue] = await db.query(`
+                SELECT
+                    DATE_FORMAT(payment_date, '%b %Y') AS month,
+                    DATE_FORMAT(payment_date, '%Y-%m') AS month_key,
+                    COALESCE(SUM(amount), 0) AS total
+                FROM Payment
+                WHERE LOWER(payment_status) IN
+                    ('paid', 'completed', 'success', 'successful')
+                AND payment_date >=
+                    DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
+                GROUP BY month_key, month
+                ORDER BY month_key
+            `);
+
+            res.json({
+                totalPassengers: passengers[0].total,
+                totalTrains: trains[0].total,
+                totalBookings: bookings[0].total,
+                totalRevenue: revenue[0].total,
+                monthlyBookings,
+                monthlyRevenue
+            });
+
+        } catch (error) {
+            console.error('Dashboard statistics error:', error);
+            res.status(500).json({
+                message: 'Failed to load dashboard statistics.'
+            });
+        }
+    }
+);
+
+
+// GET all active trains and their upcoming schedules
+app.get('/api/trains/all', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT
+                t.train_id,
+                t.train_name,
+                t.train_number,
+                t.train_type,
+                t.operational_status,
+                tr.run_id,
+                tr.journey_date,
+                tr.scheduled_departure,
+                tr.scheduled_arrival,
+                tr.run_status,
+                origin.station_name AS origin_station,
+                destination.station_name AS destination_station
+
+            FROM Train t
+
+            LEFT JOIN TrainRun tr
+                ON t.train_id = tr.train_id
+                AND tr.journey_date >= CURDATE()
+                AND tr.run_status = 'Scheduled'
+
+            LEFT JOIN TrainStop firstStop
+                ON firstStop.train_id = t.train_id
+                AND firstStop.stop_order = (
+                    SELECT MIN(stop_order)
+                    FROM TrainStop
+                    WHERE train_id = t.train_id
+                )
+
+            LEFT JOIN Station origin
+                ON firstStop.station_id = origin.station_id
+
+            LEFT JOIN TrainStop lastStop
+                ON lastStop.train_id = t.train_id
+                AND lastStop.stop_order = (
+                    SELECT MAX(stop_order)
+                    FROM TrainStop
+                    WHERE train_id = t.train_id
+                )
+
+            LEFT JOIN Station destination
+                ON lastStop.station_id = destination.station_id
+
+            WHERE t.operational_status = 'Active'
+
+            ORDER BY tr.journey_date, t.train_name
+        `);
+
+        res.json(rows);
+
+    } catch (error) {
+        console.error('Train list error:', error);
+        res.status(500).json({
+            error: 'Failed to load trains.'
+        });
+    }
+});
+
+
 // Get all stations
 app.get('/api/stations', async (req, res) => {
     try {
@@ -827,7 +1236,7 @@ app.get('/api/passengers', async (req, res) => {
     }
 });
 
-
+//fare
 app.get('/api/fare', async (req, res) => {
     try {
         const { runId, classId, from, to, date } = req.query;
@@ -898,6 +1307,7 @@ app.get('/api/fare', async (req, res) => {
     }
 });
 
+//booking
 app.post('/api/bookings', async (req, res) => {
     const {
         passengerId,
@@ -1227,7 +1637,7 @@ app.get('/api/bookings/:passengerId', async (req, res) => {
     }
 });
 
-
+//ticket cancellation
 app.post('/api/cancellations/:ticketId', async (req, res) => {
     const ticketId = Number(req.params.ticketId);
 
@@ -1332,6 +1742,215 @@ app.post('/api/cancellations/:ticketId', async (req, res) => {
     }
 });
 
+
+// ================= ADMIN REPORTS =================
+
+// 1. BOOKING REPORT
+app.get('/api/admin/reports/bookings',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fromDate, toDate, trainId, status } = req.query;
+
+            let sql = `
+                SELECT
+                    b.booking_id,
+                    b.booking_reference,
+                    b.booking_date,
+                    b.booking_status,
+                    b.total_amount,
+                    p.full_name AS passenger_name,
+                    p.email,
+                    t.train_name,
+                    t.train_number,
+                    tr.journey_date,
+                    tr.scheduled_departure,
+                    tr.scheduled_arrival,
+                    (
+                        SELECT COUNT(*)
+                        FROM Ticket tk
+                        WHERE tk.booking_id = b.booking_id
+                    ) AS ticket_count
+                FROM Booking b
+                JOIN Passenger p ON b.passenger_id = p.passenger_id
+                JOIN TrainRun tr ON b.run_id = tr.run_id
+                JOIN Train t ON tr.train_id = t.train_id
+                WHERE 1 = 1
+            `;
+
+            const params = [];
+
+            if (fromDate) {
+                sql += ` AND DATE(b.booking_date) >= ?`;
+                params.push(fromDate);
+            }
+
+            if (toDate) {
+                sql += ` AND DATE(b.booking_date) <= ?`;
+                params.push(toDate);
+            }
+
+            if (trainId) {
+                sql += ` AND t.train_id = ?`;
+                params.push(trainId);
+            }
+
+            if (status) {
+                sql += ` AND b.booking_status = ?`;
+                params.push(status);
+            }
+
+            sql += ` ORDER BY b.booking_date DESC`;
+
+            const [rows] = await db.query(sql, params);
+            res.json(rows);
+
+        } catch (error) {
+            console.error('Booking report error:', error);
+            res.status(500).json({ message: 'Failed to load booking report.' });
+        }
+    }
+);
+
+
+// 2. REVENUE REPORT
+app.get('/api/admin/reports/revenue',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fromDate, toDate } = req.query;
+
+            let condition = ` WHERE 1 = 1`;
+            const params = [];
+
+            if (fromDate) {
+                condition += ` AND DATE(payment_date) >= ?`;
+                params.push(fromDate);
+            }
+
+            if (toDate) {
+                condition += ` AND DATE(payment_date) <= ?`;
+                params.push(toDate);
+            }
+
+            const [summary] = await db.query(`
+                SELECT
+                    COUNT(*) AS total_payments,
+                    COALESCE(SUM(
+                        CASE
+                            WHEN LOWER(payment_status) IN
+                            ('successful', 'success', 'paid', 'completed')
+                            THEN amount ELSE 0
+                        END
+                    ), 0) AS total_revenue,
+                   COALESCE(SUM(
+    CASE
+        WHEN LOWER(payment_status) IN ('pending', 'failed')
+        THEN amount ELSE 0
+    END
+), 0) AS pending_or_failed_amount
+                FROM Payment
+                ${condition}
+            `, params);
+
+            const [breakdown] = await db.query(`
+                SELECT
+                    payment_method,
+                    payment_status,
+                    COUNT(*) AS payment_count,
+                    COALESCE(SUM(amount), 0) AS total_amount
+                FROM Payment
+                ${condition}
+                GROUP BY payment_method, payment_status
+                ORDER BY payment_method
+            `, params);
+
+            res.json({
+                summary: summary[0],
+                breakdown
+            });
+
+        } catch (error) {
+            console.error('Revenue report error:', error);
+            res.status(500).json({ message: 'Failed to load revenue report.' });
+        }
+    }
+);
+
+
+// 3. TRAIN OCCUPANCY REPORT
+app.get('/api/admin/reports/occupancy',
+    authenticateToken,
+    authorizeRole('Admin'),
+    async (req, res) => {
+        try {
+            const { fromDate, toDate } = req.query;
+
+            let condition = ` WHERE 1 = 1`;
+            const params = [];
+
+            if (fromDate) {
+                condition += ` AND tr.journey_date >= ?`;
+                params.push(fromDate);
+            }
+
+            if (toDate) {
+                condition += ` AND tr.journey_date <= ?`;
+                params.push(toDate);
+            }
+
+            const [rows] = await db.query(`
+                SELECT
+                    report.*,
+                    ROUND(
+                        CASE
+                            WHEN report.total_seats = 0 THEN 0
+                            ELSE report.booked_seats * 100.0 /
+                                 report.total_seats
+                        END, 2
+                    ) AS occupancy_percentage
+                FROM (
+                    SELECT
+                        tr.run_id,
+                        t.train_name,
+                        t.train_number,
+                        tr.journey_date,
+                        tr.run_status,
+
+                        (
+                            SELECT COUNT(*)
+                            FROM TrainClass tc
+                            JOIN Coach c ON tc.class_id = c.class_id
+                            JOIN Seat s ON c.coach_id = s.coach_id
+                            WHERE tc.train_id = t.train_id
+                        ) AS total_seats,
+
+                        (
+                            SELECT COUNT(DISTINCT tk.seat_id)
+                            FROM Booking b
+                            JOIN Ticket tk ON b.booking_id = tk.booking_id
+                            WHERE b.run_id = tr.run_id
+                              AND tk.ticket_status = 'Active'
+                              AND b.booking_status <> 'Cancelled'
+                        ) AS booked_seats
+
+                    FROM TrainRun tr
+                    JOIN Train t ON tr.train_id = t.train_id
+                    ${condition}
+                ) AS report
+                ORDER BY report.journey_date DESC
+            `, params);
+
+            res.json(rows);
+
+        } catch (error) {
+            console.error('Occupancy report error:', error);
+            res.status(500).json({ message: 'Failed to load occupancy report.' });
+        }
+    }
+);
 
 const PORT = process.env.PORT || 3000;
 

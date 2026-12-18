@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passenger Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen p-6">
+    <div class="max-w-6xl mx-auto">
+
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">
+                    Passenger Management
+                </h1>
+                <p class="text-slate-500">Manage registered passengers</p>
+            </div>
+
+            <a href="admin.html"
+               class="bg-slate-700 text-white px-4 py-2 rounded-lg">
+                Back to Dashboard
+            </a>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow mb-8">
+            <h2 id="formTitle" class="text-xl font-semibold mb-4">
+                Add New Passenger
+            </h2>
+
+            <form id="passengerForm" class="grid md:grid-cols-2 gap-4">
+                <input id="fullName" type="text" placeholder="Full name"
+                    required class="border p-3 rounded-lg">
+
+                <input id="email" type="email" placeholder="Email"
+                    required class="border p-3 rounded-lg">
+
+                <input id="phone" type="text" placeholder="Phone number"
+                    required class="border p-3 rounded-lg">
+
+                <input id="password" type="password"
+                    placeholder="Password (required for new passenger)"
+                    class="border p-3 rounded-lg">
+
+                <div class="md:col-span-2 flex gap-3">
+                    <button type="submit"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg">
+                        Save Passenger
+                    </button>
+
+                    <button type="button" id="cancelEdit"
+                        class="hidden bg-gray-300 px-6 py-3 rounded-lg">
+                        Cancel Edit
+                    </button>
+                </div>
+            </form>
+
+            <p id="message" class="mt-4 text-sm"></p>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h2 class="text-xl font-semibold mb-4">Registered Passengers</h2>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="border-b bg-slate-50">
+                            <th class="p-3">ID</th>
+                            <th class="p-3">Name</th>
+                            <th class="p-3">Email</th>
+                            <th class="p-3">Phone</th>
+                            <th class="p-3">Registered</th>
+                            <th class="p-3">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="passengerTable">
+                        <tr>
+                            <td colspan="6" class="p-4 text-center">
+                                Loading passengers...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="js/passenger-management.js"></script>
+</body>
+</html>

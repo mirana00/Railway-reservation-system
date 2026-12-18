@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard | Railway Reservation</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body class="bg-slate-100 min-h-screen">
@@ -29,8 +30,69 @@
 
         <div class="mb-8">
             <h2 class="text-3xl font-bold text-slate-800">Dashboard Overview</h2>
-            <p class="text-slate-500 mt-2">Manage your railway reservation system.</p>
+            <p class="text-slate-500 mt-2">
+                Monitor your railway reservation system.
+            </p>
         </div>
+
+        <!-- STATISTICS CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-sm text-slate-500">Total Passengers</p>
+                <h3 id="totalPassengers" class="text-3xl font-bold mt-2">—</h3>
+                <p class="text-2xl mt-2">👥</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-sm text-slate-500">Total Trains</p>
+                <h3 id="totalTrains" class="text-3xl font-bold mt-2">—</h3>
+                <p class="text-2xl mt-2">🚆</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-sm text-slate-500">Total Bookings</p>
+                <h3 id="totalBookings" class="text-3xl font-bold mt-2">—</h3>
+                <p class="text-2xl mt-2">🎫</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-sm text-slate-500">Collected Revenue</p>
+                <h3 id="totalRevenue" class="text-3xl font-bold mt-2">৳0</h3>
+                <p class="text-2xl mt-2">💰</p>
+            </div>
+
+        </div>
+
+        <!-- CHARTS -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <h3 class="font-bold text-lg mb-5 text-slate-800">
+                    Monthly Booking Trends
+                </h3>
+                <div class="h-72">
+                    <canvas id="bookingChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <h3 class="font-bold text-lg mb-5 text-slate-800">
+                    Monthly Revenue
+                </h3>
+                <div class="h-72">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <p id="dashboardMessage" class="text-sm text-red-600 mb-6"></p>
+
+        <!-- NAVIGATION -->
+        <h2 class="text-xl font-bold text-slate-800 mb-5">
+            Management
+        </h2>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
 
@@ -48,7 +110,7 @@
                 <p class="text-sm text-slate-500 mt-2">Manage railway stations.</p>
             </a>
 
-            <a href="passengers.html"
+            <a href="passenger-management.html"
                 class="bg-white p-6 rounded-xl shadow hover:shadow-lg transition">
                 <div class="text-3xl mb-3">👥</div>
                 <h3 class="font-bold text-lg text-slate-800">Passengers</h3>
@@ -81,7 +143,6 @@
     </main>
 
     <script>
-        // Protect the page
         const token = localStorage.getItem('token');
         const user = JSON.parse(localStorage.getItem('user') || 'null');
 
@@ -97,6 +158,96 @@
             localStorage.removeItem('user');
             window.location.href = 'login.html';
         }
+
+        async function loadDashboard() {
+            try {
+                const response = await fetch('/api/admin/dashboard-stats', {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Could not load dashboard.');
+                }
+
+                document.getElementById('totalPassengers').textContent =
+                    Number(data.totalPassengers).toLocaleString();
+
+                document.getElementById('totalTrains').textContent =
+                    Number(data.totalTrains).toLocaleString();
+
+                document.getElementById('totalBookings').textContent =
+                    Number(data.totalBookings).toLocaleString();
+
+                document.getElementById('totalRevenue').textContent =
+                    '৳' + Number(data.totalRevenue).toLocaleString(
+                        'en-BD', { maximumFractionDigits: 2 }
+                    );
+
+                const bookingLabels = data.monthlyBookings.map(x => x.month);
+                const bookingValues = data.monthlyBookings.map(x => Number(x.total));
+
+                const revenueLabels = data.monthlyRevenue.map(x => x.month);
+                const revenueValues = data.monthlyRevenue.map(x => Number(x.total));
+
+                new Chart(document.getElementById('bookingChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: bookingLabels,
+                        datasets: [{
+                            label: 'Bookings',
+                            data: bookingValues,
+                            backgroundColor: '#3b82f6',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0 }
+                            }
+                        }
+                    }
+                });
+
+                new Chart(document.getElementById('revenueChart'), {
+                    type: 'line',
+                    data: {
+                        labels: revenueLabels,
+                        datasets: [{
+                            label: 'Revenue (৳)',
+                            data: revenueValues,
+                            borderColor: '#16a34a',
+                            backgroundColor: 'rgba(22, 163, 74, 0.12)',
+                            fill: true,
+                            tension: 0.35
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+
+            } catch (error) {
+                document.getElementById('dashboardMessage').textContent =
+                    error.message;
+                console.error(error);
+            }
+        }
+
+        loadDashboard();
     </script>
 
 </body>

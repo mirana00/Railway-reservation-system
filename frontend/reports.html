@@ -1,0 +1,348 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports | Railway Reservation System</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+        }
+
+        .report-card {
+            background: white;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        th, td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        th {
+            background: #f9fafb;
+            color: #374151;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f9fafb;
+        }
+
+        input, select {
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            padding: 9px 12px;
+            width: 100%;
+            background: white;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- NAVIGATION -->
+    <nav class="bg-slate-900 text-white px-6 py-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold">Railway Reservation</h1>
+                <p class="text-xs text-gray-300">Admin Dashboard / Reports</p>
+            </div>
+
+            <div class="flex gap-4 items-center text-sm">
+                <a href="admin.html" class="hover:text-blue-300">
+                    Dashboard
+                </a>
+
+                <button onclick="logout()"
+                    class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+
+    <main class="max-w-7xl mx-auto px-5 py-8">
+
+        <!-- PAGE HEADER -->
+        <div class="mb-7">
+            <h2 class="text-3xl font-bold text-gray-900">
+                Reports & Analytics
+            </h2>
+
+            <p class="text-gray-500 mt-2">
+                Monitor bookings, revenue and train occupancy.
+            </p>
+        </div>
+
+
+        <!-- FILTER SECTION -->
+        <section class="report-card mb-8">
+
+            <h3 class="section-title">Report Filters</h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        From Date
+                    </label>
+                    <input type="date" id="fromDate">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        To Date
+                    </label>
+                    <input type="date" id="toDate">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Train
+                    </label>
+
+                    <select id="trainFilter">
+                        <option value="">All Trains</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Booking Status
+                    </label>
+
+                    <select id="statusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div class="flex gap-3 mt-5">
+
+                <button id="filterBtn"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                    Apply Filters
+                </button>
+
+                <button id="resetBtn"
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-2 rounded-lg">
+                    Reset
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- REVENUE SUMMARY -->
+        <section class="mb-8">
+
+            <h3 class="section-title">Revenue Overview</h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+                <div class="report-card border-l-4 border-green-500">
+                    <p class="text-gray-500 text-sm">Total Revenue</p>
+
+                    <h3 id="totalRevenue"
+                        class="text-2xl font-bold text-green-600 mt-2">
+                        ৳ 0.00
+                    </h3>
+                </div>
+
+                <div class="report-card border-l-4 border-blue-500">
+                    <p class="text-gray-500 text-sm">Total Payments</p>
+
+                    <h3 id="totalPayments"
+                        class="text-2xl font-bold text-blue-600 mt-2">
+                        0
+                    </h3>
+                </div>
+
+                <div class="report-card border-l-4 border-orange-500">
+                    <p class="text-gray-500 text-sm">
+                        Pending / Failed Amount
+                    </p>
+
+                    <h3 id="pendingAmount"
+                        class="text-2xl font-bold text-orange-600 mt-2">
+                        ৳ 0.00
+                    </h3>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- BOOKING REPORT -->
+        <section class="report-card mb-8">
+
+            <div class="flex justify-between items-center mb-5">
+                <div>
+                    <h3 class="section-title mb-1">
+                        Booking Report
+                    </h3>
+
+                    <p class="text-sm text-gray-500">
+                        Booking details and passenger information.
+                    </p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booking Reference</th>
+                            <th>Passenger</th>
+                            <th>Train</th>
+                            <th>Journey Date</th>
+                            <th>Departure</th>
+                            <th>Arrival</th>
+                            <th>Tickets</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Booking Date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="bookingTable">
+                        <tr>
+                            <td colspan="10" class="text-center text-gray-500">
+                                Loading booking report...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- REVENUE REPORT -->
+        <section class="report-card mb-8">
+
+            <h3 class="section-title">Revenue Report</h3>
+
+            <p class="text-sm text-gray-500 mb-5">
+                Payment breakdown by payment method and status.
+            </p>
+
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Payment Method</th>
+                            <th>Payment Status</th>
+                            <th>Payment Count</th>
+                            <th>Total Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="revenueTable">
+                        <tr>
+                            <td colspan="4" class="text-center text-gray-500">
+                                Loading revenue report...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <!-- OCCUPANCY REPORT -->
+        <section class="report-card mb-8">
+
+            <h3 class="section-title">Train Occupancy Report</h3>
+
+            <p class="text-sm text-gray-500 mb-5">
+                View seat availability and occupancy percentages for each train run.
+            </p>
+
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Train Name</th>
+                            <th>Train Number</th>
+                            <th>Journey Date</th>
+                            <th>Total Seats</th>
+                            <th>Booked Seats</th>
+                            <th>Occupancy</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="occupancyTable">
+                        <tr>
+                            <td colspan="6" class="text-center text-gray-500">
+                                Loading occupancy report...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <footer class="text-center text-gray-500 text-sm py-6">
+        Railway Reservation System &copy; 2026
+    </footer>
+
+
+    <script>
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        }
+    </script>
+
+    <script src="js/reports.js"></script>
+
+</body>
+</html>

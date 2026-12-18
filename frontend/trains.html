@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Available Trains | Railway Reservation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-slate-900 text-white px-8 py-5 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold">🚆 Railway Reservation</h1>
+            <p class="text-xs text-slate-400">Train Directory</p>
+        </div>
+
+        <a href="staff.html"
+           class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg text-sm">
+            Back to Dashboard
+        </a>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-8">
+
+        <h2 class="text-3xl font-bold text-slate-800">
+            Available Trains
+        </h2>
+
+        <p class="text-slate-500 mt-2 mb-8">
+            View active trains, routes and upcoming schedules.
+        </p>
+
+        <div id="message" class="text-center text-slate-500 py-8">
+            Loading trains...
+        </div>
+
+        <div class="overflow-x-auto bg-white rounded-xl shadow">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-900 text-white">
+                    <tr>
+                        <th class="p-4">Train</th>
+                        <th class="p-4">Number</th>
+                        <th class="p-4">Type</th>
+                        <th class="p-4">Route</th>
+                        <th class="p-4">Journey Date</th>
+                        <th class="p-4">Departure</th>
+                        <th class="p-4">Arrival</th>
+                    </tr>
+                </thead>
+
+                <tbody id="trainTable" class="divide-y">
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+
+    <script src="js/trains.js"></script>
+</body>
+</html>
